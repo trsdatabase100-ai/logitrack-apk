@@ -1,0 +1,40 @@
+name: Build APK
+​on:
+push:
+workflow_dispatch:
+​jobs:
+build:
+runs-on: ubuntu-latest
+steps:
+- uses: actions/checkout@v4
+​- uses: actions/setup-node@v4
+with:
+node-version: 20
+​- uses: actions/setup-java@v4
+with:
+distribution: temurin
+java-version: 17
+​- name: Buat Project Capacitor
+run: |
+rm -rf android www package.json package-lock.json capacitor.config.json
+mkdir -p www
+echo "<h1>LogiTrack Maps</h1>" > www/index.html
+npm init -y
+npm install @capacitor/core@5.7.8 @capacitor/cli@5.7.8 @capacitor/android@5.7.8 @capacitor-community/background-geolocation@1.2.15
+npx cap init "LogiTrack Maps" "com.trsbdg.logitrack" --web-dir=www
+printf '{\n  "appId": "com.trsbdg.logitrack",\n  "appName": "LogiTrack Maps",\n  "webDir": "www",\n  "server": {\n    "url": "https://trsbdg-ct.rf.gd/",\n    "cleartext": true\n  }\n}\n' > capacitor.config.json
+npx cap add android
+​- name: Pasang Izin GPS Latar Belakang
+run: |
+MANIFEST="android/app/src/main/AndroidManifest.xml"
+sed -i 's|<application|<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />\n    <application|' "$MANIFEST"
+npx cap sync android
+​- name: Compile APK
+run: |
+cd android
+chmod +x gradlew
+./gradlew assembleDebug
+​- uses: actions/upload-artifact@v4
+with:
+name: LogiTrack-Maps-APK
+path: android/app/build/outputs/apk/debug/app-debug.apk
